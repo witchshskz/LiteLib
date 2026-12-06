@@ -1,0 +1,14 @@
+name: LiteLibSmoke
+version: '1.0'
+main: io.github.witch.litelib.smoke.SmokePlugin
+api-version: '1.21.11'
+dependencies:
+  server:
+    LiteLib:
+      load: BEFORE
+      required: true
+      join-classpath: true
+    CommandAPI:
+      load: BEFORE
+      required: true
+      join-classpath: true

@@ -1,0 +1,6 @@
+LiteLib includes Maven library loading adapted from WitchKit, derived from
+PerPlayerKit by Noah Ross. See LICENSE for the GNU AGPL version 3 terms.
+
+The AutoReg and command modules adapt the registration prototypes supplied
+from NixArena and EzBots. CommandAPI runs as a separate server plugin;
+its classes and third-party Maven libraries are not bundled in this JAR.

@@ -1,0 +1,17 @@
+name: LiteLib
+description: $description
+version: '${version}'
+
+main: io.github.witch.litelib.LiteLib
+loader: io.github.witch.litelib.LiteLibLoader
+api-version: '1.21.11'
+load: POSTWORLD
+
+authors: [ Witch ]
+
+dependencies:
+  server:
+    CommandAPI:
+      load: BEFORE
+      required: true
+      join-classpath: true

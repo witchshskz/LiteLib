@@ -1,0 +1,9 @@
+libraries:
+  - com.zaxxer:HikariCP:6.3.3
+  - redis.clients:jedis:6.2.0
+  - org.postgresql:postgresql:42.7.13
+
+# Supplied by Paper. These exclusions also apply to consumer declarations.
+exclusions:
+  - org.slf4j:slf4j-api
+  - com.google.code.gson:gson
