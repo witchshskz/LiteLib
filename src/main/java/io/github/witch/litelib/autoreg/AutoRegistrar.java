@@ -14,7 +14,9 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
-/** NixArena's scanner/filter/handler pipeline with deterministic discovery and reversible batches. */
+/**
+ * NixArena's scanner/filter/handler pipeline with deterministic discovery and reversible batches.
+ */
 public final class AutoRegistrar {
     private final ClassLoader classLoader;
     private final List<String> packages = new ArrayList<>();
@@ -26,7 +28,9 @@ public final class AutoRegistrar {
         this.scanner = GuavaClassScanner.getInstance();
     }
 
-    /** Preferred for plugins: discover only classes packaged with the supplied plugin anchor. */
+    /**
+     * Preferred for plugins: discover only classes packaged with the supplied plugin anchor.
+     */
     public static AutoRegistrar create(Class<?> anchor) {
         Objects.requireNonNull(anchor, "anchor");
         return create(anchor.getClassLoader()).setScanner(new PluginClassScanner(anchor));
@@ -36,7 +40,9 @@ public final class AutoRegistrar {
         return new AutoRegistrar(classLoader);
     }
 
-    /** Uses the thread context loader. Shared-library callers should normally pass their own anchor. */
+    /**
+     * Uses the thread context loader. Shared-library callers should normally pass their own anchor.
+     */
     public static AutoRegistrar create() {
         return create(Thread.currentThread().getContextClassLoader());
     }
@@ -81,7 +87,9 @@ public final class AutoRegistrar {
         return discover(targetType, AutoRegistrar::tryNoArgConstruct);
     }
 
-    /** Constructs all matching objects before the caller validates or registers them. */
+    /**
+     * Constructs all matching objects before the caller validates or registers them.
+     */
     public <T> List<T> discover(Class<T> targetType, Function<Class<? extends T>, ? extends T> factory) {
         return discover(targetType, factory, type -> true);
     }
@@ -90,7 +98,9 @@ public final class AutoRegistrar {
         return registerToHandler(handler, AutoRegistrar::tryNoArgConstruct);
     }
 
-    /** Keep the returned batch and close it when the owning plugin shuts down. */
+    /**
+     * Keep the returned batch and close it when the owning plugin shuts down.
+     */
     public <T> Registration<T> registerToHandler(RegisterHandler<T> handler,
                                                  Function<Class<? extends T>, ? extends T> factory) {
         Objects.requireNonNull(handler, "handler");
@@ -113,7 +123,7 @@ public final class AutoRegistrar {
     }
 
     private <T> List<T> discover(Class<T> targetType, Function<Class<? extends T>, ? extends T> factory,
-                                  Predicate<Class<?>> accepts) {
+                                 Predicate<Class<?>> accepts) {
         Objects.requireNonNull(targetType, "targetType");
         Objects.requireNonNull(factory, "factory");
         if (packages.isEmpty()) return List.of();

@@ -26,8 +26,7 @@ final class CommandHelp {
         lines.stream().skip((long) (page - 1) * PAGE_SIZE).limit(PAGE_SIZE).forEach(sender::sendMessage);
         if (page < pages) {
             String next = '/' + node.path() + " help " + (page + 1);
-            sender.sendMessage(Component.text("Next: " + next, NamedTextColor.YELLOW)
-                    .clickEvent(ClickEvent.runCommand(next)));
+            sender.sendMessage(Component.text("Next: " + next, NamedTextColor.YELLOW).clickEvent(ClickEvent.runCommand(next)));
         }
     }
 
@@ -38,10 +37,7 @@ final class CommandHelp {
             boolean last = i == visible.size() - 1;
             String path = '/' + node.path();
             String usage = node.info.usage().length == 0 ? "" : " " + node.info.usage()[0];
-            var line = Component.text(prefix + (last ? "└─ " : "├─ "), NamedTextColor.DARK_GRAY)
-                    .append(Component.text(path + usage, NamedTextColor.AQUA)
-                            .clickEvent(ClickEvent.suggestCommand(path + ' ')))
-                    .append(Component.text(" — " + node.info.description(), NamedTextColor.GRAY));
+            var line = Component.text(prefix + (last ? "└─ " : "├─ "), NamedTextColor.DARK_GRAY).append(Component.text(path + usage, NamedTextColor.AQUA).clickEvent(ClickEvent.suggestCommand(path + ' '))).append(Component.text(" — " + node.info.description(), NamedTextColor.GRAY));
             lines.add(line);
             append(node.children, sender, prefix + (last ? "   " : "│  "), lines);
         }

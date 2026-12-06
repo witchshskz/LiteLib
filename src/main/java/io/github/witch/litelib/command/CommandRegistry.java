@@ -6,25 +6,16 @@ import dev.jorel.commandapi.CommandPermission;
 import dev.jorel.commandapi.RegisteredCommand;
 import dev.jorel.commandapi.arguments.IntegerArgument;
 import io.github.witch.litelib.autoreg.AutoRegistrar;
+import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
 import org.bukkit.command.PluginIdentifiableCommand;
-import org.bukkit.Bukkit;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.server.PluginDisableEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.HashSet;
-import java.util.LinkedHashSet;
-import java.util.Collections;
-import java.util.IdentityHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Objects;
-import java.util.Set;
+import java.util.*;
 import java.util.function.Function;
 
 /**
@@ -38,7 +29,7 @@ public final class CommandRegistry implements AutoCloseable {
     private final List<CommandAPICommand> nativeRoots = new ArrayList<>();
     private final Set<String> publishedLabels = new LinkedHashSet<>();
     private final Set<RegisteredCommand> requests = Collections.newSetFromMap(new IdentityHashMap<>());
-    private final Listener disableListener = new Listener() {
+    private State state = State.BUILDING;    private final Listener disableListener = new Listener() {
         @EventHandler
         public void onDisable(PluginDisableEvent event) {
             if (event.getPlugin() == owner) {
@@ -46,10 +37,14 @@ public final class CommandRegistry implements AutoCloseable {
             }
         }
     };
-    private State state = State.BUILDING;
-
     public CommandRegistry(JavaPlugin owner) {
         this.owner = Objects.requireNonNull(owner, "owner");
+    }
+
+    private static void requireServerThread() {
+        if (!Bukkit.isPrimaryThread()) {
+            throw new IllegalStateException("Command registration and cleanup must run on the server thread");
+        }
     }
 
     public CommandRegistry add(BaseCommand... nodes) {
@@ -84,7 +79,9 @@ public final class CommandRegistry implements AutoCloseable {
         return this;
     }
 
-    /** Validates and configures every node before registering the first root. */
+    /**
+     * Validates and configures every node before registering the first root.
+     */
     public CommandRegistry register() {
         requireBuilding();
         requireServerThread();
@@ -180,9 +177,13 @@ public final class CommandRegistry implements AutoCloseable {
         if (!node.children.isEmpty()) {
             command.withSubcommand(new CommandAPICommand("help")
                     .withOptionalArguments(new IntegerArgument("page", 1))
-                    .executes((sender, args) -> { CommandHelp.send(node, sender, (Integer) args.getOrDefault("page", 1)); }));
+                    .executes((sender, args) -> {
+                        CommandHelp.send(node, sender, (Integer) args.getOrDefault("page", 1));
+                    }));
             if (!command.getExecutor().hasAnyExecutors()) {
-                command.executes((sender, args) -> { CommandHelp.send(node, sender, 1); });
+                command.executes((sender, args) -> {
+                    CommandHelp.send(node, sender, 1);
+                });
             }
         } else if (!command.getExecutor().hasAnyExecutors()) {
             throw new IllegalArgumentException("Leaf has no executor: /" + node.path());
@@ -245,11 +246,7 @@ public final class CommandRegistry implements AutoCloseable {
         }
     }
 
-    private static void requireServerThread() {
-        if (!Bukkit.isPrimaryThread()) {
-            throw new IllegalStateException("Command registration and cleanup must run on the server thread");
-        }
-    }
+    private enum State {BUILDING, REGISTERED, CLOSED}
 
-    private enum State { BUILDING, REGISTERED, CLOSED }
+
 }

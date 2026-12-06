@@ -17,7 +17,9 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 
-/** Resolves the shared plan once, before Paper constructs any consuming plugins. */
+/**
+ * Resolves the shared plan once, before Paper constructs any consuming plugins.
+ */
 public final class LiteLibLoader implements PluginLoader {
     @Override
     public void classloader(PluginClasspathBuilder builder) {
@@ -39,14 +41,11 @@ public final class LiteLibLoader implements PluginLoader {
                 throw new UncheckedIOException("Could not read " + localManifest, e);
             }
         }
-        var plan = LibraryRequests.collect(context.getDataDirectory().toAbsolutePath().getParent(),
-                context.getPluginSource(), defaults);
+        var plan = LibraryRequests.collect(context.getDataDirectory().toAbsolutePath().getParent(), context.getPluginSource(), defaults);
         context.getLogger().info("Resolving {} shared Maven libraries", plan.libraries().size());
         var resolver = new MavenLibraryResolver();
-        resolver.addRepository(new RemoteRepository.Builder(
-                "central", "default", MavenLibraryResolver.MAVEN_CENTRAL_DEFAULT_MIRROR).build());
-        plan.repositories().forEach((id, url) -> resolver.addRepository(
-                new RemoteRepository.Builder(id, "default", url).build()));
+        resolver.addRepository(new RemoteRepository.Builder("central", "default", MavenLibraryResolver.MAVEN_CENTRAL_DEFAULT_MIRROR).build());
+        plan.repositories().forEach((id, url) -> resolver.addRepository(new RemoteRepository.Builder(id, "default", url).build()));
         var exclusions = plan.exclusions().stream().map(coordinates -> {
             String[] parts = coordinates.split(":");
             return new Exclusion(parts[0], parts[1], "*", "*");
