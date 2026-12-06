@@ -135,6 +135,19 @@ Registration<Check> checks = AutoRegistrar.create(MyPlugin.class)
 构造失败会明确抛出异常。需要依赖注入时，为 `registerToHandler` 传入第二个工厂参数。
 也可通过 `discover(Target.class, factory)` 只构造对象，先校验整批内容再自行注册。
 
+主指令可以直接继承 `AbstractMainCommand<MyPlugin>`，由基类组合 AutoReg、注解扫描和
+`CommandRegistry`，自动注册当前根的子树。消费端在 `onEnable` 中调用
+`new MainCommand(this).register()` 即可，完整用法见 [主指令基类](docs/main-command.md)。
+
+```java
+@CommandInfo(name = "myplugin", permission = "myplugin.use")
+public final class MainCommand extends AbstractMainCommand<MyPlugin> {
+    public MainCommand(MyPlugin plugin) {
+        super(plugin);
+    }
+}
+```
+
 指令使用 `@CommandInfo` 描述节点，`parent` 引用父节点的 Java 类，默认表示根节点。
 例如下面三个类分别放在各自的文件中，组成 `/bots admin spawn <count>`：
 
@@ -162,7 +175,7 @@ public final class SpawnCommand extends BaseCommand {
 }
 ```
 
-在 `onEnable` 中创建属于业务插件的 `CommandRegistry`。显式添加对象适合构造注入：
+需要显式组装节点或集中管理多个根时，也可以在 `onEnable` 中创建 `CommandRegistry`：
 
 ```java
 commands = new CommandRegistry(this)

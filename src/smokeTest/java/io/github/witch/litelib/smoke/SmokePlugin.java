@@ -9,14 +9,12 @@ import dev.jorel.commandapi.arguments.StringArgument;
 import io.github.witch.litelib.autoreg.AutoRegistrar;
 import io.github.witch.litelib.autoreg.AbstractRegisterHandler;
 import io.github.witch.litelib.command.BaseCommand;
+import io.github.witch.litelib.command.AbstractMainCommand;
 import io.github.witch.litelib.command.CommandInfo;
 import io.github.witch.litelib.command.CommandRegistry;
 import io.github.witch.litelib.config.ConfigException;
 import io.github.witch.litelib.config.ConfigManager;
 import io.github.witch.litelib.smoke.autoreg.Tasks;
-import io.github.witch.litelib.smoke.commands.Admin;
-import io.github.witch.litelib.smoke.commands.Denied;
-import io.github.witch.litelib.smoke.commands.Echo;
 import io.github.witch.litelib.smoke.commands.Root;
 import net.kyori.adventure.text.Component;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -30,14 +28,15 @@ import java.util.logging.Level;
 /** Real-server checks; this plugin shuts down its isolated server when finished. */
 public final class SmokePlugin extends JavaPlugin {
     private final AtomicInteger count = new AtomicInteger();
-    private CommandRegistry commands;
-    private CommandRegistry automatic;
+    private Root commands;
+    private Automatic automatic;
 
     @Override
     public void onEnable() {
         try {
             initializeCommands();
-            automatic = new CommandRegistry(this).add(new Automatic()).register();
+            automatic = new Automatic(this);
+            automatic.register();
             getServer().getScheduler().runTaskLater(this, this::verify, 10L);
         } catch (Throwable failure) {
             fail(failure);
@@ -132,13 +131,25 @@ public final class SmokePlugin extends JavaPlugin {
     }
 
     private void initializeCommands() {
-        commands = new CommandRegistry(this).scan(getClass(), type -> {
-            if (type == Root.class) return new Root();
-            if (type == Admin.class) return new Admin();
-            if (type == Denied.class) return new Denied();
-            if (type == Echo.class) return new Echo(count::addAndGet);
-            throw new IllegalArgumentException(type.getName());
-        }, "io.github.witch.litelib.smoke.commands").register();
+        commands = new Root(this);
+        commands.register();
+        expectIllegalState(commands::register, "A main command registered twice");
+        var closed = new Root(this);
+        closed.close();
+        closed.close();
+        expectIllegalState(closed::register, "A closed main command registered again");
+        var retry = new RetryMain(this);
+        expectIllegalState(retry::register, "Recursive registration was accepted");
+        expectIllegalState(retry::register, "Closing during registration was accepted");
+        retry.register();
+        retry.close();
+        var nativeFailure = new BadMain(this);
+        expectIllegalState(nativeFailure::register, "Invalid native arguments were registered");
+        expectIllegalState(nativeFailure::register, "Retrying a failed native registration did not fail cleanly");
+        nativeFailure.close();
+        var wrongFactory = new WrongFactoryMain(this);
+        expectIllegalState(wrongFactory::register, "A factory changed the annotation tree through a different runtime type");
+        wrongFactory.close();
         boolean rolledBack = false;
         try {
             new CommandRegistry(this).add(new RollbackGood(), new RollbackBad()).register();
@@ -149,6 +160,10 @@ public final class SmokePlugin extends JavaPlugin {
     }
 
     private void verifyCommands() {
+        check(getServer().getCommandMap().getCommand("llretry") == null, "A closed retry command was published");
+        check(getServer().getCommandMap().getCommand("llbad") == null, "A failed main command was published");
+        check(getServer().getCommandMap().getCommand("ll-other-root") == null, "Another root was registered by discovery");
+        check(getServer().getCommandMap().getCommand("ll-substitute") == null, "A factory published an unrelated root");
         dispatch("llprobe admin echo 3");
         dispatch("llp a say 4");
         dispatch("litelibsmoke:llp admin echo 2");
@@ -209,6 +224,20 @@ public final class SmokePlugin extends JavaPlugin {
         getServer().dispatchCommand(getServer().getConsoleSender(), command);
     }
 
+    public void recordEcho(int amount) {
+        count.addAndGet(amount);
+    }
+
+    private static void expectIllegalState(Runnable action, String message) {
+        boolean rejected = false;
+        try {
+            action.run();
+        } catch (IllegalStateException expected) {
+            rejected = true;
+        }
+        check(rejected, message);
+    }
+
     private void fail(Throwable failure) {
         getLogger().log(Level.SEVERE, "LITELIB_SMOKE_FAILED", failure);
         getServer().shutdown();
@@ -219,10 +248,72 @@ public final class SmokePlugin extends JavaPlugin {
     }
 
     @CommandInfo(name = "llauto")
-    public static final class Automatic extends BaseCommand {
+    public static final class Automatic extends AbstractMainCommand<SmokePlugin> {
+        public Automatic(SmokePlugin plugin) {
+            super(plugin);
+        }
+
         protected void configure(CommandAPICommand command) {
             command.executes((sender, args) -> { });
         }
+    }
+
+    @CommandInfo(name = "llretry")
+    public static final class RetryMain extends AbstractMainCommand<SmokePlugin> {
+        private int attempts;
+
+        public RetryMain(SmokePlugin plugin) {
+            super(plugin, "io.github.witch.litelib.smoke");
+        }
+
+        @Override
+        protected BaseCommand createCommand(Class<? extends BaseCommand> type) {
+            if (attempts++ == 0) register();
+            if (attempts == 2) close();
+            return super.createCommand(type);
+        }
+    }
+
+    @CommandInfo(name = "leaf", parent = RetryMain.class)
+    public static final class RetryLeaf extends BaseCommand {
+        protected void configure(CommandAPICommand command) {
+            command.executes((sender, args) -> { });
+        }
+    }
+
+    @CommandInfo(name = "llbad")
+    public static final class BadMain extends AbstractMainCommand<SmokePlugin> {
+        public BadMain(SmokePlugin plugin) {
+            super(plugin);
+        }
+    }
+
+    @CommandInfo(name = "bad", parent = BadMain.class)
+    public static final class BadLeaf extends BaseCommand {
+        protected void configure(CommandAPICommand command) {
+            command.withArguments(new GreedyStringArgument("first"), new StringArgument("second"))
+                    .executes((sender, args) -> { });
+        }
+    }
+
+    @CommandInfo(name = "ll-wrong-factory")
+    public static final class WrongFactoryMain extends AbstractMainCommand<SmokePlugin> {
+        public WrongFactoryMain(SmokePlugin plugin) {
+            super(plugin);
+        }
+
+        @Override
+        protected BaseCommand createCommand(Class<? extends BaseCommand> type) {
+            return new SubstituteRoot();
+        }
+    }
+
+    @CommandInfo(name = "requested", parent = WrongFactoryMain.class)
+    public static class RequestedLeaf extends BaseCommand {
+    }
+
+    @CommandInfo(name = "ll-substitute")
+    public static final class SubstituteRoot extends RequestedLeaf {
     }
 
     @CommandInfo(name = "a-rollback")
