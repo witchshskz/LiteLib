@@ -177,6 +177,14 @@ public final class SpawnCommand extends BaseCommand {
 
 需要显式组装节点或集中管理多个根时，也可以在 `onEnable` 中创建 `CommandRegistry`：
 
+配置决定名称的根指令可通过 `addRoot(CommandAPICommand)` 加入同一个注册器，例如
+`registry.addRoot(new CommandAPICommand("k12").withAliases("kit12")
+.withPermission("example.kit").executes((sender, args) -> { loadSlot(sender, 12); }))`。
+先完成 builder 的配置再调用 `register()`；注册器发布其副本，沿用原有的权限和执行器。
+程序化根与注解根一起校验名称、别名和服务端命名冲突，注册失败时回滚，插件禁用或
+显式 `close()` 时统一清理。程序化根本身的参数与子节点直接使用 CommandAPI 定义，
+不会由注解扫描补充；已有注解树继续使用 `add`、`scan` 或 `AbstractMainCommand`。
+
 ```java
 commands = new CommandRegistry(this)
         .add(new BotsCommand(), new AdminCommand(), new SpawnCommand(botManager))

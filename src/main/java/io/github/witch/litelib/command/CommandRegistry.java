@@ -17,6 +17,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -34,6 +35,7 @@ import java.util.function.Function;
 public final class CommandRegistry implements AutoCloseable {
     private final JavaPlugin owner;
     private final List<BaseCommand> commands = new ArrayList<>();
+    private final List<CommandAPICommand> nativeRoots = new ArrayList<>();
     private final Set<String> publishedLabels = new LinkedHashSet<>();
     private final Set<RegisteredCommand> requests = Collections.newSetFromMap(new IdentityHashMap<>());
     private final Listener disableListener = new Listener() {
@@ -53,6 +55,17 @@ public final class CommandRegistry implements AutoCloseable {
     public CommandRegistry add(BaseCommand... nodes) {
         requireBuilding();
         Arrays.stream(nodes).map(node -> Objects.requireNonNull(node, "node")).forEach(commands::add);
+        return this;
+    }
+
+    /**
+     * Adds a programmatically named root, for example a configured slot shortcut.
+     * It shares collision checks, rollback, namespace and disable cleanup with annotated nodes.
+     * Finish configuring the builder before calling register; the registry registers a copy.
+     */
+    public CommandRegistry addRoot(CommandAPICommand command) {
+        requireBuilding();
+        nativeRoots.add(Objects.requireNonNull(command, "command"));
         return this;
     }
 
@@ -78,11 +91,26 @@ public final class CommandRegistry implements AutoCloseable {
         if (!owner.isEnabled() || !CommandAPI.isLoaded()) {
             throw new IllegalStateException("Register commands during onEnable, with the CommandAPI plugin loaded");
         }
-        var tree = new CommandTree(commands);
-        var roots = tree.roots.stream().map(this::compile).toList();
+        var roots = new ArrayList<CommandAPICommand>();
+        if (!commands.isEmpty()) {
+            new CommandTree(commands).roots.stream().map(this::compile).forEach(roots::add);
+        }
+        for (var prototype : nativeRoots) {
+            var root = prototype.copy();
+            // CommandAPI 11 copies metadata and arguments but leaves the executor empty.
+            root.getExecutor().getNormalExecutors().addAll(prototype.getExecutor().getNormalExecutors());
+            root.getExecutor().getResultingExecutors().addAll(prototype.getExecutor().getResultingExecutors());
+            root.withRequirement(sender -> state != State.CLOSED);
+            roots.add(root);
+        }
+        if (roots.isEmpty()) throw new IllegalArgumentException("A command registry must contain at least one root");
         String namespace = owner.getName().toLowerCase(Locale.ROOT);
-        for (var root : tree.roots) {
-            for (String label : root.labels()) {
+        var rootLabels = new HashSet<String>();
+        for (var root : roots) {
+            for (String label : labels(root)) {
+                if (!label.matches("[a-z0-9][a-z0-9_-]*") || !rootLabels.add(label)) {
+                    throw new IllegalArgumentException("Invalid or duplicate command label: " + label);
+                }
                 for (String key : List.of(label, namespace + ':' + label)) {
                     if (Bukkit.getCommandMap().getCommand(key) != null) {
                         throw new IllegalArgumentException("Command label is already registered: " + key);
@@ -93,7 +121,7 @@ public final class CommandRegistry implements AutoCloseable {
         try {
             for (int i = 0; i < roots.size(); i++) {
                 var labels = new ArrayList<String>();
-                for (String label : tree.roots.get(i).labels()) {
+                for (String label : labels(roots.get(i))) {
                     labels.add(label);
                     labels.add(namespace + ':' + label);
                 }
@@ -117,6 +145,12 @@ public final class CommandRegistry implements AutoCloseable {
             }
             throw new IllegalStateException("Could not register command tree for " + owner.getName(), e);
         }
+    }
+
+    private static List<String> labels(CommandAPICommand command) {
+        var labels = new ArrayList<>(List.of(command.getAliases()));
+        labels.addFirst(command.getName());
+        return labels;
     }
 
     private CommandAPICommand compile(CommandTree.Node node) {
@@ -184,6 +218,7 @@ public final class CommandRegistry implements AutoCloseable {
         publishedLabels.clear();
         requests.clear();
         commands.clear();
+        nativeRoots.clear();
         if (failure != null) {
             throw failure;
         }
