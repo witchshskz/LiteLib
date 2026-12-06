@@ -1,7 +1,10 @@
 # LiteLib
 
-LiteLib 为 Paper 1.21.11 插件提供共享 Maven 库、AutoReg 和注解驱动的树状指令。
+LiteLib 为 Paper 1.21.11 插件提供共享 Maven 库、AutoReg、注解驱动的树状指令和配置管理。
 构建使用 Java 21 和项目内的 Gradle Wrapper。
+
+配置模块提供每个插件独立的多文件 YAML 管理、校验、显式保存和失败回滚。
+接入方式见 [配置管理说明](docs/configuration.md)。
 
 ```shell
 ./gradlew build

@@ -1,0 +1,3 @@
+# ConfigManager smoke fixture
+limits:
+  kits: 3 # configured limit

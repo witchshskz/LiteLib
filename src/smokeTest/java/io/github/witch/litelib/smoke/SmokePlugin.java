@@ -11,6 +11,8 @@ import io.github.witch.litelib.autoreg.AbstractRegisterHandler;
 import io.github.witch.litelib.command.BaseCommand;
 import io.github.witch.litelib.command.CommandInfo;
 import io.github.witch.litelib.command.CommandRegistry;
+import io.github.witch.litelib.config.ConfigException;
+import io.github.witch.litelib.config.ConfigManager;
 import io.github.witch.litelib.smoke.autoreg.Tasks;
 import io.github.witch.litelib.smoke.commands.Admin;
 import io.github.witch.litelib.smoke.commands.Denied;
@@ -46,6 +48,7 @@ public final class SmokePlugin extends JavaPlugin {
         try {
             verifySharedLibraries();
             verifyAutoReg();
+            verifyConfigurations();
             verifyCommands();
         } catch (Throwable failure) {
             fail(failure);
@@ -88,6 +91,44 @@ public final class SmokePlugin extends JavaPlugin {
         registration.close();
         registration.close();
         check(events.equals(List.of("+First", "+Second", "-Second", "-First")), "AutoReg lifecycle differs: " + events);
+    }
+
+    private void verifyConfigurations() throws Exception {
+        var configs = new ConfigManager(this);
+        var main = configs.load("config-fixture.yml", yaml -> {
+            if (!yaml.isInt("limits.kits") || yaml.getInt("limits.kits") < 1) {
+                throw new IllegalArgumentException("limits.kits must be a positive integer");
+            }
+        });
+        var messages = configs.load("lang/config-messages.yml");
+        check("你好，配置模块".equals(messages.snapshot().getString("welcome")), "Bundled UTF-8 configuration was not loaded");
+        main.save(yaml -> yaml.set("limits.kits", 7));
+        check(main.snapshot().getInt("limits.kits") == 7, "Configuration save was not published");
+        String mainText = Files.readString(main.path());
+        String messagesText = Files.readString(messages.path());
+        check(mainText.contains("# ConfigManager smoke fixture") && mainText.contains("# configured limit"),
+                "Configuration comments were lost during save");
+        var snapshot = main.snapshot();
+        snapshot.set("limits.kits", 99);
+        check(main.snapshot().getInt("limits.kits") == 7, "Mutable configuration snapshot escaped into managed state");
+        try {
+            Files.writeString(main.path(), "limits:\n  kits: 9\n");
+            Files.writeString(messages.path(), "welcome: [");
+            boolean failed = false;
+            try {
+                configs.reloadAll();
+            } catch (ConfigException expected) {
+                failed = true;
+                check(expected.path().equals(messages.path()), "Reload error did not identify its file");
+            }
+            check(failed && main.snapshot().getInt("limits.kits") == 7, "Failed reload partially replaced configuration state");
+        } finally {
+            Files.writeString(main.path(), mainText);
+            Files.writeString(messages.path(), messagesText);
+        }
+        configs.reloadAll();
+        check(configs.get("config-fixture.yml") == main, "Reload replaced a stable file handle");
+        getLogger().info("Verified plugin-scoped YAML resources, comments, explicit saves and transactional reloads");
     }
 
     private void initializeCommands() {
@@ -157,7 +198,7 @@ public final class SmokePlugin extends JavaPlugin {
             automatic.close();
             Files.createDirectories(getDataFolder().toPath());
             Files.writeString(getDataFolder().toPath().resolve("result.txt"), "ok\n");
-            getLogger().info("LITELIB_SMOKE_OK: YAML/Java libraries, shared identity, AutoReg, command tree and cleanup verified");
+            getLogger().info("LITELIB_SMOKE_OK: YAML/Java libraries, shared identity, AutoReg, configuration, command tree and cleanup verified");
             getServer().shutdown();
         } catch (Throwable failure) {
             fail(failure);
