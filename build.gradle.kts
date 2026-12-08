@@ -45,13 +45,7 @@ repositories {
     sharedRepositories.forEach { (id, url) ->
         maven(url as String) { name = id as String }
     }
-    maven("https://repo.papermc.io/repository/maven-public/") {
-        content {
-            includeGroup("io.papermc.paper")
-            includeGroup("com.mojang")
-            includeModule("net.md-5", "bungeecord-chat")
-        }
-    }
+    maven("https://repo.papermc.io/repository/maven-public/")
 }
 
 dependencies {
