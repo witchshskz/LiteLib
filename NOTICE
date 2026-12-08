@@ -1,9 +1,11 @@
-LiteLib includes Maven library loading adapted from WitchKit, derived from
-PerPlayerKit by Noah Ross. See LICENSE for the GNU AGPL version 3 terms.
+LiteLib is distributed under the MIT License. See LICENSE.
 
-The AutoReg and command modules adapt the registration prototypes supplied
-from NixArena and EzBots. CommandAPI runs as a separate server plugin;
-its classes and third-party Maven libraries are not bundled in this JAR.
+Maven library loading was adapted from WitchKit, derived from PerPlayerKit
+by Noah Ross. The AutoReg and command modules adapt registration prototypes
+supplied from NixArena and EzBots. The configuration module redesigns the
+ConfigManager prototype supplied from Kitbattle-Modern.
 
-The configuration module redesigns the ConfigManager prototype supplied
-from Kitbattle-Modern.
+These acknowledgements record the origin of the implementations and designs.
+CommandAPI runs as a separate server plugin. Its classes and third-party
+Maven libraries are not bundled in the LiteLib JAR; those projects retain
+their own licenses.

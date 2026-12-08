@@ -77,6 +77,12 @@ java {
     withJavadocJar()
 }
 
+listOf("sourcesJar", "javadocJar").forEach { name ->
+    tasks.named<Jar>(name) {
+        from(listOf("LICENSE", "NOTICE")) { into("META-INF") }
+    }
+}
+
 tasks.withType<JavaCompile>().configureEach {
     options.encoding = "UTF-8"
     options.release.set(21)
@@ -102,6 +108,13 @@ tasks.processResources {
 
 tasks.test {
     useJUnitPlatform()
+}
+
+val documentation = sourceSets.create("docs") {
+    compileClasspath += sourceSets.main.get().output + configurations.compileClasspath.get()
+}
+tasks.named("check") {
+    dependsOn(documentation.compileJavaTaskName)
 }
 
 tasks.runServer {
@@ -158,6 +171,18 @@ publishing {
     publications {
         create<MavenPublication>("mavenJava") {
             from(components["java"])
+            pom {
+                name.set("LiteLib")
+                description.set(project.description)
+                url.set("https://github.com/witchshskz/LiteLib")
+                licenses {
+                    license {
+                        name.set("MIT License")
+                        url.set("https://opensource.org/license/mit")
+                        distribution.set("repo")
+                    }
+                }
+            }
         }
     }
 }
