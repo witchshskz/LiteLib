@@ -19,7 +19,7 @@ repositories {
 
 dependencies {
     compileOnly("io.papermc.paper:paper-api:1.21.11-R0.1-SNAPSHOT")
-    compileOnly("com.github.witchshskz:LiteLib:1.0.1")
+    compileOnly("com.github.witchshskz:LiteLib:1.0.2")
     compileOnly("dev.jorel:commandapi-paper-core:11.2.0")
 }
 

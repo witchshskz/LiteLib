@@ -1,4 +1,6 @@
 jdk:
   - openjdk21
+before_install:
+  - git config --global --add safe.directory "$PWD"
 install:
   - ./gradlew build publishToMavenLocal --no-daemon -Pgroup="$GROUP" -Pversion="$VERSION"
