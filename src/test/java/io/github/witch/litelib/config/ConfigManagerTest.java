@@ -182,12 +182,31 @@ class ConfigManagerTest {
     }
 
     @Test
-    void longValidFilenamesDoNotOverflowTheTemporaryFilenameLimit() {
+    void longValidFilenamesDoNotOverflowTheTemporaryFilenameLimit() throws IOException {
         var configs = manager(Map.of());
-        var file = configs.create("c".repeat(240) + ".yml");
+        String name = longestSupportedFilename();
+        var file = configs.create(name);
         file.save(yaml -> yaml.set("count", 2));
         file.reload();
         assertEquals(2, file.snapshot().getInt("count"));
+    }
+
+    private String longestSupportedFilename() throws IOException {
+        // Encrypted build filesystems may allow fewer bytes than ext4 or NTFS.
+        // Probe the destination name separately so this still tests temporary-file overflow.
+        for (int length = 240; length >= 16; length -= 16) {
+            String name = "c".repeat(length) + ".yml";
+            Path probe = directory.resolve(name);
+            try {
+                Files.createFile(probe);
+            } catch (java.nio.file.FileSystemException error) {
+                if (length == 16) throw error;
+                continue;
+            }
+            Files.delete(probe);
+            return name;
+        }
+        throw new AssertionError("No supported configuration filename");
     }
 
     @Test

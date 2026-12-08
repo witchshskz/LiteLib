@@ -10,14 +10,14 @@ python .github/scripts/check_docs.py
 ```
 
 `build` 运行单元测试、编译文档示例并生成主插件、sources 和 Javadoc JAR。
-制品名称来自 `gradle.properties` 的 `version`，例如 `LiteLib-1.0.0.jar`。
+制品名称来自 `gradle.properties` 的 `version`，例如 `LiteLib-1.0.1.jar`。
 [快速接入](quick-start.md) 说明服务端需要安装哪些插件。
 
 ## CI 与版本
 
 `gradle.properties` 是版本号的维护入口。格式为 `X.Y.Z` 或 `X.Y.Z-suffix`。
 推送分支、拉取请求、数字开头的标签和手动运行都会执行 CI，测试通过后上传
-`LiteLib-<version>` 构建产物。标签必须与属性文件完全相同，例如 `1.0.0`；不加 `v`。
+`LiteLib-<version>` 构建产物。标签必须与属性文件完全相同，例如 `1.0.1`；不加 `v`。
 版本不匹配时，CI 在版本校验步骤失败，不进入构建或发布。
 
 默认分支构建成功后，CI 会为尚未发布的版本自动创建同名标签和 GitHub Release，
@@ -35,8 +35,8 @@ python .github/scripts/check_docs.py
 JitPack 将请求的标签作为 Maven 版本，坐标为 `com.github.witchshskz:LiteLib:<tag>`。
 发布机制见 [JitPack 构建文档](https://docs.jitpack.io/building/)。
 
-首次切换时先将 LiteLib 的发布配置合入默认分支，让 CI 生成 `1.0.0` Release 和标签；
-再请求或消费 JitPack 的 `1.0.0` 制品。JitPack 在第一次解析该坐标时构建，
+首次切换时先将 LiteLib 的发布配置合入默认分支，让 CI 生成 `1.0.1` Release 和标签；
+再请求或消费 JitPack 的 `1.0.1` 制品。JitPack 在第一次解析该坐标时构建，
 可在 [LiteLib 的 JitPack 页面](https://jitpack.io/#witchshskz/LiteLib) 查看状态。
 确认成功后，再构建依赖该版本的 WitchKit。后续升级修改 WitchKit 的
 `gradle.properties` 中的 `liteLibVersion`。
